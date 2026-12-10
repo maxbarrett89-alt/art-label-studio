@@ -88,7 +88,7 @@ function doGet() {
       rows = sh.getRange(2, 1, last - 1, c.headers.length).getDisplayValues()
         .filter(r => r.some(v => String(v).trim() !== ''));
     }
-    return json_({ ok: true, headers: c.headers, rows: rows, options: options_(sh, c.headers) });
+    return json_({ ok: true, headers: c.headers, rows: rows, options: options_(sh, c.headers), sheetUrl: SpreadsheetApp.getActive().getUrl() });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
   }

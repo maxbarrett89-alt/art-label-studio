@@ -21,7 +21,9 @@
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
-  header{padding:20px 24px 8px}
+  header{padding:20px 24px 8px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+  .toplinks{display:flex;gap:8px;flex-wrap:wrap}
+  a.btn{text-decoration:none;display:inline-block}
   h1{font-size:20px;margin:0 0 4px;font-weight:700;letter-spacing:-.01em}
   .sub{color:var(--muted);margin:0}
   nav{display:flex;gap:4px;padding:12px 24px 0;flex-wrap:wrap;border-bottom:1px solid var(--line)}
@@ -68,8 +70,14 @@
 </head>
 <body>
 <header>
+  <div>
   <h1>Art Label &amp; Barcode Studio</h1>
   <p class="sub">Turn your Art Catalog into POS-ready barcodes, phone-scannable QR codes, printable label sheets and an online-store product file.</p>
+  </div>
+  <div class="toplinks">
+    <a class="btn" id="posLink" href="#">← Back to POS</a>
+    <a class="btn ghost" id="sheetLink" href="https://docs.google.com/spreadsheets/d/1E-U07XJx0HhqZEZC0uR6Qxn-wfAb16FHlxedKxNJURs/edit" target="_blank" rel="noopener">Open Google Sheet ↗</a>
+  </div>
 </header>
 <nav id="tabs">
   <button data-t="add" class="on">＋ Add a piece</button>
@@ -104,10 +112,21 @@
     <div class="msg" id="connectMsg"></div>
   </div>
 
+  <div class="card" id="posCard" style="display:none">
+    <h2>Your POS link</h2>
+    <p class="note">Paste the web address of your POS app. The “Back to POS” button will take you there from any tab.</p>
+    <div class="row" style="margin-top:8px">
+      <input type="text" id="posUrl" placeholder="https://…" style="flex:1;min-width:260px">
+      <button class="btn" id="savePos" type="button">Save</button>
+    </div>
+    <div class="msg" id="posMsg"></div>
+  </div>
+
   <div class="card" id="addCard" style="display:none">
     <div class="row" style="justify-content:space-between;align-items:center">
       <h2 style="margin:0">Add a piece</h2>
-      <button class="btn ghost" id="changeConn" type="button">Connection settings</button>
+      <div class="row"><button class="btn ghost" id="editPos" type="button">POS link</button>
+      <button class="btn ghost" id="changeConn" type="button">Connection settings</button></div>
     </div>
     <p class="note">Only the title is required. The SKU and item number are filled in for you when you save.</p>
     <form id="addForm" autocomplete="off">
@@ -744,6 +763,7 @@ async function loadFromSheet(){
   const d=await sheetGet();
   const newSchema={headers:d.headers, options:d.options||{}};
   const changed=JSON.stringify(newSchema)!==JSON.stringify(schema);
+  if(d.sheetUrl) $('sheetLink').href=d.sheetUrl;
   schema=newSchema; try{ localStorage.setItem(SCHEMA_KEY, JSON.stringify(schema)); }catch(e){}
   if(changed) buildForm();
   if(d.rows.length) applyRows([d.headers, ...d.rows], 'your Google Sheet');
@@ -836,6 +856,26 @@ $('printNew').addEventListener('click', async ()=>{
   selected=new Set([lastSaved]); save(); renderTable();
   document.querySelector('#tabs button[data-t="labels"]').click();
 });
+
+/* ---------------- POS + sheet links ---------------- */
+const POS_KEY='als_pos_url';
+let posUrl=''; try{ posUrl=localStorage.getItem(POS_KEY)||''; }catch(e){}
+function refreshPos(){ $('posLink').href = posUrl || '#'; $('posUrl').value = posUrl; }
+function openPosSettings(){
+  document.querySelector('#tabs button[data-t="add"]').click();
+  $('posCard').style.display=''; $('posUrl').focus();
+  $('posCard').scrollIntoView({behavior:'smooth',block:'center'});
+}
+$('posLink').addEventListener('click', e=>{ if(!posUrl){ e.preventDefault(); openPosSettings(); msg('posMsg','Add your POS link once and the button will remember it.','warn'); } });
+$('editPos').addEventListener('click', ()=>{ const open=$('posCard').style.display!=='none'; if(open) $('posCard').style.display='none'; else openPosSettings(); });
+$('savePos').addEventListener('click', ()=>{
+  let u=$('posUrl').value.trim();
+  if(u && !/^https?:\/\//i.test(u)) u='https://'+u;
+  try{ new URL(u||'https://x'); }catch(e){ return msg('posMsg','That doesn’t look like a web address.','err'); }
+  posUrl=u; try{ u?localStorage.setItem(POS_KEY,u):localStorage.removeItem(POS_KEY); }catch(e){}
+  refreshPos(); msg('posMsg', u?'Saved. “Back to POS” now goes there.':'POS link removed.','ok');
+});
+refreshPos();
 
 /* ---------------- boot ---------------- */
 if(!restore()) { if(!sheetUrl) loadText(EXAMPLE,'example rows'); }
