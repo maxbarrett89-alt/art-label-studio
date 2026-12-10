@@ -57,6 +57,12 @@
   .single-out canvas{max-width:100%;height:auto;display:block}
   .steps{margin:0;padding-left:18px;color:var(--muted);font-size:13px}
   .steps li{margin:3px 0}
+  .formgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:10px}
+  .formgrid label.f.wide{grid-column:1/-1}
+  .formgrid input,.formgrid select,.formgrid textarea{width:100%}
+  .formgrid textarea{min-height:70px;font-family:inherit;font-size:14px}
+  details{margin-top:14px} summary{cursor:pointer;font-weight:600;color:var(--accent)}
+  .bigmsg{font-size:15px;font-weight:600}
   code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--accent-soft);padding:1px 5px;border-radius:4px}
 </style>
 </head>
@@ -66,7 +72,8 @@
   <p class="sub">Turn your Art Catalog into POS-ready barcodes, phone-scannable QR codes, printable label sheets and an online-store product file.</p>
 </header>
 <nav id="tabs">
-  <button data-t="import" class="on">1 · Load catalog</button>
+  <button data-t="add" class="on">＋ Add a piece</button>
+  <button data-t="import">1 · Catalog</button>
   <button data-t="labels">2 · Print labels</button>
   <button data-t="images">3 · Barcode images</button>
   <button data-t="store">4 · Online store file</button>
@@ -75,15 +82,60 @@
 <main>
 
 <!-- IMPORT -->
-<section id="s-import" class="on">
+<section id="s-add" class="on">
+  <div class="card" id="connectCard">
+    <h2>Connect to your Google Sheet</h2>
+    <p class="note">One-time setup. After this, pieces you add here go straight into your Art Catalog sheet and get their ART number automatically.</p>
+    <ol class="steps">
+      <li>Press <b>Copy the sheet script</b> below.</li>
+      <li>Open your <b>Art Sale – Sales Backup</b> sheet, then <b>Extensions → Apps Script</b>. Delete everything in the code box, paste, and click <b>Save</b>.</li>
+      <li>Pick <b>setupNumbers</b> in the dropdown at the top and click <b>Run</b>. Allow access when Google asks.</li>
+      <li>Click <b>Deploy → New deployment</b>, click the gear and choose <b>Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, then <b>Deploy</b>.</li>
+      <li>Copy the <b>Web app URL</b> (it ends in <code>/exec</code>), paste it below and press <b>Connect</b>.</li>
+    </ol>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ghost" id="copyScript">Copy the sheet script</button>
+      <a class="note" href="apps-script/Code.js" target="_blank" rel="noopener" style="align-self:center">view script</a>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <input type="text" id="sheetUrl" placeholder="https://script.google.com/macros/s/…/exec" style="flex:1;min-width:260px">
+      <button class="btn" id="connectBtn">Connect</button>
+    </div>
+    <div class="msg" id="connectMsg"></div>
+  </div>
+
+  <div class="card" id="addCard" style="display:none">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2 style="margin:0">Add a piece</h2>
+      <button class="btn ghost" id="changeConn" type="button">Connection settings</button>
+    </div>
+    <p class="note">Only the title is required. The SKU and item number are filled in for you when you save.</p>
+    <form id="addForm" autocomplete="off">
+      <div class="formgrid" id="mainFields"></div>
+      <details id="moreBox"><summary>More details</summary><div class="formgrid" id="moreFields"></div></details>
+      <div class="row" style="margin-top:16px;align-items:center;gap:16px">
+        <button class="btn" type="submit" id="saveBtn">Save piece</button>
+        <label class="chk"><input type="checkbox" id="keepDetails" checked> Keep type, medium, status and location for the next piece</label>
+      </div>
+    </form>
+    <div class="msg" id="addMsg"></div>
+    <div class="row" id="afterSave" style="display:none;margin-top:4px">
+      <button class="btn ghost" id="printNew" type="button">Print this piece's label</button>
+    </div>
+  </div>
+</section>
+
+<section id="s-import">
   <div class="card">
     <h2>Load your catalog</h2>
     <ol class="steps">
-      <li>In your <b>Art Catalog</b> sheet, download the <b>Catalog</b> tab as a <b>CSV</b> file.</li>
+      <li>If your sheet is connected (see <b>Add a piece</b>), press <b>Load from Google Sheet</b>.</li>
+      <li>Otherwise, download the sheet's <b>Catalog</b> tab as a <b>CSV</b> file.</li>
       <li>Choose that file below, or paste its contents in the box.</li>
       <li>Only rows that have a SKU are loaded.</li>
     </ol>
     <div class="row" style="margin-top:12px">
+      <button class="btn" id="loadSheet" style="display:none">Load from Google Sheet</button>
       <input type="file" id="csvFile" accept=".csv,text/csv">
       <button class="btn ghost" id="loadExample">Load example row</button>
       <button class="btn ghost" id="clearAll">Clear</button>
@@ -288,13 +340,16 @@ function loadText(text, source){
   try{
     const rows=parseCSV(text);
     if(rows.length<2) throw new Error('That file has no rows under the header.');
+    applyRows(rows, source);
+  }catch(e){ msg('importMsg', e.message, 'err'); }
+}
+function applyRows(rows, source){
     const list=normalize(rows);
     const seen=new Set(), dups=new Set();
     list.forEach(i=>{ if(seen.has(i.sku)) dups.add(i.sku); seen.add(i.sku); });
     items=list; selected=new Set(items.map(i=>i.sku));
     save(); renderTable(); fillStatus();
     msg('importMsg', `Loaded ${items.length} piece${items.length===1?'':'s'} from ${source}.` + (dups.size?` Warning: duplicate SKUs ${[...dups].join(', ')}.`:''), dups.size?'warn':'ok');
-  }catch(e){ msg('importMsg', e.message, 'err'); }
 }
 
 $('csvFile').addEventListener('change', e=>{
@@ -657,10 +712,142 @@ async function offer(filename, data, msgId, what){
   }
 }
 
+/* ---------------- Google Sheet connection + Add a piece ---------------- */
+const URL_KEY='als_sheet_url', SCHEMA_KEY='als_schema';
+let sheetUrl=''; try{ sheetUrl=localStorage.getItem(URL_KEY)||''; }catch(e){}
+let schema=null; try{ schema=JSON.parse(localStorage.getItem(SCHEMA_KEY)||'null'); }catch(e){}
+let lastSaved=null;
+
+const TITLE_H='Title / description';
+const SKIP_FIELDS=['SKU','Item #','QR code'];
+const MAIN_FIELDS=[TITLE_H,'Type','Medium','Medium 2','Support','Subject','Artist','Image size (in)','Framed size (in)','Condition','Status','Asking price','Location','Tags','Notes'];
+const KEEP_FIELDS=['Type','Medium','Medium 2','Support','Status','Location','Source','Date acquired','Artist','Condition'];
+const NUM_FIELDS=['Cost','Asking price','Sold price'];
+const DATE_FIELDS=['Date acquired','Sold date'];
+const WIDE_FIELDS=[TITLE_H,'Notes','Tags','Photo link','Marks / labels on back'];
+const todayStr=()=>new Date().toLocaleDateString('en-CA');
+
+async function sheetCall(init, query){
+  let r;
+  const u = sheetUrl + (query ? (sheetUrl.includes('?')?'&':'?') + query : '');
+  try{ r=await fetch(u, init); }
+  catch(e){ throw new Error("couldn't reach your sheet. Check your internet connection, and that the Apps Script deployment is set to Who has access: Anyone."); }
+  const t=await r.text(); let d;
+  try{ d=JSON.parse(t); }catch(e){ throw new Error('your sheet sent back a Google page instead of data. In Apps Script, check the deployment is a Web app with Who has access: Anyone.'); }
+  if(!d.ok) throw new Error(d.error||'unknown error from the sheet.');
+  return d;
+}
+const sheetGet = ()=> sheetCall({method:'GET'}, 'action=catalog&t='+Date.now());
+const sheetPost = body => sheetCall({method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)});
+
+async function loadFromSheet(){
+  const d=await sheetGet();
+  const newSchema={headers:d.headers, options:d.options||{}};
+  const changed=JSON.stringify(newSchema)!==JSON.stringify(schema);
+  schema=newSchema; try{ localStorage.setItem(SCHEMA_KEY, JSON.stringify(schema)); }catch(e){}
+  if(changed) buildForm();
+  if(d.rows.length) applyRows([d.headers, ...d.rows], 'your Google Sheet');
+  else { items=[]; selected.clear(); save(); renderTable(); fillStatus(); msg('importMsg','Your sheet has no pieces yet.','warn'); }
+  return d;
+}
+
+function fieldId(h){ return 'fld_'+h.replace(/[^a-z0-9]+/gi,'_'); }
+function fieldHtml(h){
+  const id=fieldId(h), opts=(schema.options||{})[h], a=`id="${id}" data-h="${esc(h)}"`;
+  let input;
+  if(opts && opts.length) input=`<select ${a}><option value=""></option>${opts.map(o=>`<option>${esc(o)}</option>`).join('')}</select>`;
+  else if(h==='Notes') input=`<textarea ${a}></textarea>`;
+  else if(NUM_FIELDS.includes(h)) input=`<input type="number" step="0.01" min="0" inputmode="decimal" placeholder="$" ${a}>`;
+  else if(DATE_FIELDS.includes(h)) input=`<input type="date" ${a}>`;
+  else input=`<input type="text" ${a}>`;
+  const label = h===TITLE_H ? 'Title / description (required)' : h;
+  return `<label class="f${WIDE_FIELDS.includes(h)?' wide':''}">${esc(label)}${input}</label>`;
+}
+function buildForm(){
+  if(!schema || !schema.headers) return;
+  const hs=schema.headers.filter(h=>h && !SKIP_FIELDS.includes(h));
+  const main=MAIN_FIELDS.filter(h=>hs.includes(h));
+  const more=hs.filter(h=>!main.includes(h));
+  $('mainFields').innerHTML=main.map(fieldHtml).join('');
+  $('moreFields').innerHTML=more.map(fieldHtml).join('');
+  $('moreBox').style.display=more.length?'':'none';
+  resetForm(false);
+}
+function resetForm(keep){
+  document.querySelectorAll('#addForm [data-h]').forEach(el=>{ if(!(keep && KEEP_FIELDS.includes(el.dataset.h))) el.value=''; });
+  const d=$(fieldId('Date acquired')); if(d && !d.value) d.value=todayStr();
+}
+function showConnState(forceSettings){
+  const on=!!sheetUrl;
+  $('connectCard').style.display = (!on || forceSettings) ? '' : 'none';
+  $('addCard').style.display = on ? '' : 'none';
+  $('loadSheet').style.display = on ? '' : 'none';
+  $('sheetUrl').value = sheetUrl;
+  if(on && !schema) $('mainFields').innerHTML='<p class="note">Loading your sheet’s columns…</p>';
+}
+
+$('copyScript').addEventListener('click', async ()=>{
+  try{
+    const r=await fetch('apps-script/Code.js',{cache:'no-store'}); if(!r.ok) throw new Error();
+    await navigator.clipboard.writeText(await r.text());
+    msg('connectMsg','Script copied. Paste it into Apps Script.','ok');
+  }catch(e){ msg('connectMsg','Couldn’t copy automatically. Open “view script”, select all, and copy it.','warn'); }
+});
+$('connectBtn').addEventListener('click', async ()=>{
+  const u=$('sheetUrl').value.trim();
+  if(!/^https:\/\/script\.google\.com\/.+\/exec(\?.*)?$/.test(u)) return msg('connectMsg','That doesn’t look like a Web app URL. It starts with https://script.google.com/ and ends in /exec.','err');
+  const prev=sheetUrl; sheetUrl=u; msg('connectMsg','Connecting…'); $('connectBtn').disabled=true;
+  try{
+    const d=await loadFromSheet();
+    try{ localStorage.setItem(URL_KEY,u); }catch(e){}
+    msg('connectMsg',''); showConnState(false);
+    msg('addMsg',`Connected. Your sheet has ${d.rows.length} piece${d.rows.length===1?'':'s'}.`,'ok');
+  }catch(err){ sheetUrl=prev; msg('connectMsg','Couldn’t connect: '+err.message,'err'); }
+  finally{ $('connectBtn').disabled=false; }
+});
+$('changeConn').addEventListener('click', ()=>{ const open=$('connectCard').style.display!=='none'; showConnState(!open); });
+$('loadSheet').addEventListener('click', async ()=>{
+  msg('importMsg','Loading from your sheet…');
+  try{ await loadFromSheet(); }catch(err){ msg('importMsg','Couldn’t load your sheet: '+err.message,'err'); }
+});
+
+$('addForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  if(!schema) return msg('addMsg','Still loading your sheet’s columns. Try again in a moment.','warn');
+  const piece={};
+  document.querySelectorAll('#addForm [data-h]').forEach(el=>{ const v=el.value.trim(); if(v) piece[el.dataset.h]=v; });
+  if(!piece[TITLE_H]){ msg('addMsg','Add a title or short description first.','err'); const t=$(fieldId(TITLE_H)); if(t) t.focus(); return; }
+  $('saveBtn').disabled=true; $('afterSave').style.display='none'; msg('addMsg','Saving…');
+  try{
+    const d=await sheetPost({action:'add', piece});
+    lastSaved=d.sku;
+    msg('addMsg',`Saved as ${d.sku}.`,'ok'); $('addMsg').classList.add('bigmsg');
+    $('afterSave').style.display='flex';
+    resetForm($('keepDetails').checked);
+    const t=$(fieldId(TITLE_H)); if(t) t.focus();
+    loadFromSheet().catch(()=>{});
+  }catch(err){ msg('addMsg','Not saved: '+err.message,'err'); }
+  finally{ $('saveBtn').disabled=false; }
+});
+$('printNew').addEventListener('click', async ()=>{
+  if(!lastSaved) return;
+  if(!items.some(i=>i.sku===lastSaved)){ try{ await loadFromSheet(); }catch(e){} }
+  if(!items.some(i=>i.sku===lastSaved)) return msg('addMsg','The new piece hasn’t shown up yet. Try again in a few seconds.','warn');
+  selected=new Set([lastSaved]); save(); renderTable();
+  document.querySelector('#tabs button[data-t="labels"]').click();
+});
+
 /* ---------------- boot ---------------- */
-if(!restore()) loadText(EXAMPLE,'example rows');
+if(!restore()) { if(!sheetUrl) loadText(EXAMPLE,'example rows'); }
 else { fillStatus(); }
 renderTable();
+if(schema) buildForm();
+showConnState(false);
+if(sheetUrl){
+  loadFromSheet().catch(err=>msg('addMsg','Couldn’t load your sheet: '+err.message,'err'));
+} else {
+  document.querySelector('#tabs button[data-t="add"]').classList.add('on');
+}
 </script>
 </body>
 </html>
