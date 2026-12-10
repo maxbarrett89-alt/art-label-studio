@@ -75,7 +75,7 @@
   <p class="sub">Turn your Art Catalog into POS-ready barcodes, phone-scannable QR codes, printable label sheets and an online-store product file.</p>
   </div>
   <div class="toplinks">
-    <a class="btn" id="posLink" href="#">← Back to POS</a>
+    <a class="btn" id="posLink" href="https://maxbarrett89-alt.github.io/POS-short/">← Back to POS</a>
     <a class="btn ghost" id="sheetLink" href="https://docs.google.com/spreadsheets/d/1E-U07XJx0HhqZEZC0uR6Qxn-wfAb16FHlxedKxNJURs/edit" target="_blank" rel="noopener">Open Google Sheet ↗</a>
   </div>
 </header>
@@ -859,7 +859,8 @@ $('printNew').addEventListener('click', async ()=>{
 
 /* ---------------- POS + sheet links ---------------- */
 const POS_KEY='als_pos_url';
-let posUrl=''; try{ posUrl=localStorage.getItem(POS_KEY)||''; }catch(e){}
+const DEFAULT_POS='https://maxbarrett89-alt.github.io/POS-short/';
+let posUrl=DEFAULT_POS; try{ posUrl=localStorage.getItem(POS_KEY)||DEFAULT_POS; }catch(e){}
 function refreshPos(){ $('posLink').href = posUrl || '#'; $('posUrl').value = posUrl; }
 function openPosSettings(){
   document.querySelector('#tabs button[data-t="add"]').click();
@@ -872,8 +873,8 @@ $('savePos').addEventListener('click', ()=>{
   let u=$('posUrl').value.trim();
   if(u && !/^https?:\/\//i.test(u)) u='https://'+u;
   try{ new URL(u||'https://x'); }catch(e){ return msg('posMsg','That doesn’t look like a web address.','err'); }
-  posUrl=u; try{ u?localStorage.setItem(POS_KEY,u):localStorage.removeItem(POS_KEY); }catch(e){}
-  refreshPos(); msg('posMsg', u?'Saved. “Back to POS” now goes there.':'POS link removed.','ok');
+  posUrl=u||DEFAULT_POS; try{ u?localStorage.setItem(POS_KEY,u):localStorage.removeItem(POS_KEY); }catch(e){}
+  refreshPos(); msg('posMsg', u?'Saved. “Back to POS” now goes there.':'Reset to your Short Center POS.','ok');
 });
 refreshPos();
 
