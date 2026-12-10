@@ -95,7 +95,7 @@
     </ol>
     <div class="row" style="margin-top:10px">
       <button class="btn ghost" id="copyScript">Copy the sheet script</button>
-      <a class="note" href="apps-script/Code.js" target="_blank" rel="noopener" style="align-self:center">view script</a>
+      <a class="note" href="sheet-script.js" target="_blank" rel="noopener" style="align-self:center">view script</a>
     </div>
     <div class="row" style="margin-top:10px">
       <input type="text" id="sheetUrl" placeholder="https://script.google.com/macros/s/…/exec" style="flex:1;min-width:260px">
@@ -788,7 +788,7 @@ function showConnState(forceSettings){
 
 $('copyScript').addEventListener('click', async ()=>{
   try{
-    const r=await fetch('apps-script/Code.js',{cache:'no-store'}); if(!r.ok) throw new Error();
+    const r=await fetch('sheet-script.js',{cache:'no-store'}); if(!r.ok) throw new Error();
     await navigator.clipboard.writeText(await r.text());
     msg('connectMsg','Script copied. Paste it into Apps Script.','ok');
   }catch(e){ msg('connectMsg','Couldn’t copy automatically. Open “view script”, select all, and copy it.','warn'); }

@@ -37,4 +37,4 @@ The app is published with GitHub Pages (Settings → Pages → Deploy from branc
 
 The **＋ Add a piece** tab saves new pieces straight into the Google Sheet. Each one gets a permanent inventory number (ART-0001, ART-0002, …) that never changes, so rows can be sorted and deleted safely.
 
-One-time setup: paste `apps-script/Code.js` into the sheet (Extensions → Apps Script), run `setupNumbers`, then deploy it as a Web app (Execute as: Me, Who has access: Anyone) and paste the Web app URL into the app. Full steps are shown in the app.
+One-time setup: paste `sheet-script.js` into the sheet (Extensions → Apps Script), run `setupNumbers`, then deploy it as a Web app (Execute as: Me, Who has access: Anyone) and paste the Web app URL into the app. Full steps are shown in the app.
